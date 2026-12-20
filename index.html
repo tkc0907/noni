@@ -50,7 +50,7 @@ body{margin:0;background:var(--bg);color:var(--ink);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 h1,h2,h3{font-family:"Noto Serif TC",serif;line-height:1.3;margin:0}
 button{font:inherit;cursor:pointer;min-height:44px}
-button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 img{max-width:100%;display:block}
 .wrap{max-width:1120px;margin:0 auto;padding:0 18px}
 
@@ -187,6 +187,37 @@ section{padding:56px 0}
 /* inline cart (products page) */
 .cart-panel .cart-empty{padding:22px 0}
 .cart-totals{border-top:1px solid var(--line);margin-top:6px;padding-top:16px}
+.checkout-block{border-top:1px solid var(--line);margin-top:6px;padding-top:20px}
+.checkout-block h3{font-size:1.3rem;color:var(--deep);margin-bottom:6px}
+.checkout-hint{color:var(--muted);margin:0 0 14px;font-size:.98rem}
+.delivery-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:0;margin:0;padding:0}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:560px){.delivery-opts{grid-template-columns:1fr}}
+.delivery-opt{display:flex;gap:12px;align-items:flex-start;background:#fff;border:2px solid var(--line-strong);
+  border-radius:16px;padding:16px;cursor:pointer;min-height:44px}
+.delivery-opt:hover{border-color:var(--green2)}
+.delivery-opt:has(input:checked){border-color:var(--green);background:var(--chip)}
+.delivery-opt input{width:24px;height:24px;flex:0 0 24px;margin-top:2px;accent-color:var(--green)}
+.delivery-opt .do-title{display:block;font-weight:900;color:var(--deep);font-size:1.08rem}
+.delivery-opt .do-desc{display:block;color:var(--muted);font-size:.95rem;margin-top:2px}
+.order-form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.order-form{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-weight:900;color:var(--deep)}
+.field label .req{color:var(--danger)}
+.field label .opt-note{color:var(--muted);font-weight:700;font-size:.9rem}
+.field input,.field textarea{width:100%;border:2px solid var(--line-strong);border-radius:14px;
+  padding:13px 14px;font:inherit;font-size:1rem;background:#fff;color:var(--ink)}
+.field textarea{min-height:84px;resize:vertical}
+.field input:focus,.field textarea:focus{border-color:var(--green)}
+.field input.invalid,.field textarea.invalid{border-color:var(--danger);background:#fdf3f2}
+.field input:disabled{background:var(--tint-green);color:var(--muted)}
+.order-status{display:none;border-radius:16px;padding:16px 18px;margin:16px 0 4px;font-size:1.02rem}
+.order-status.show{display:block}
+.order-status.error{background:#fbe9e7;border:1.5px solid #e5a49e;color:#6d1712}
+.order-status.success{background:var(--chip);border:1.5px solid var(--line-strong);color:var(--deep)}
+.order-status strong{font-weight:900}
 
 /* flip cards */
 .flip-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
@@ -682,19 +713,69 @@ footer .proto{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255
 <section id="cartSection">
   <div class="wrap">
     <div class="sec-head">
-      <h2>購物車</h2>
-      <p>在這裡增減數量、刪除品項並確認小計；選好後產生訂購訊息，傳送給店家即可。</p>
+      <h2>購物車與下單</h2>
+      <p>在這裡增減數量、選擇配送方式並填寫訂購資料，確認總計後送出訂單即可。</p>
     </div>
     <div class="panel cart-panel">
       <div id="cartBody"></div>
-      <div class="cart-totals">
+
+      <div class="checkout-block">
+        <h3>配送方式</h3>
+        <p class="checkout-hint">宅配到府每箱運費 NT$170；單瓶、果粉等其他單位每 12 個算一箱，不足一箱以一箱計。自行取貨運費 NT$0。</p>
+        <fieldset class="delivery-opts">
+          <legend class="visually-hidden">選擇配送方式</legend>
+          <label class="delivery-opt">
+            <input type="radio" name="deliveryMethod" value="delivery" checked aria-label="宅配到府（每箱運費 NT$170）">
+            <span><span class="do-title">宅配到府（每箱運費 NT$170）</span>
+            <span class="do-desc">送到您填寫的運送地址</span></span>
+          </label>
+          <label class="delivery-opt">
+            <input type="radio" name="deliveryMethod" value="pickup" aria-label="自行取貨（運費 NT$0）">
+            <span><span class="do-title">自行取貨（運費 NT$0）</span>
+            <span class="do-desc">免運費，取貨方式由店家確認時告知</span></span>
+          </label>
+        </fieldset>
+      </div>
+
+      <div class="cart-totals" aria-live="polite">
         <div class="sum-row"><span>商品小計</span><span id="cartSubtotal">NT$0</span></div>
-        <div class="sum-row"><span>運費</span><span>待確認</span></div>
-        <div class="sum-row total"><span>合計（不含運費）</span><span id="cartTotal">NT$0</span></div>
-        <p class="sum-note">運費與付款方式將於訂購確認時告知。本頁不進行線上付款，也不蒐集個人資料。</p>
-        <textarea class="order-msg" id="orderMsg" readonly aria-label="訂購訊息"></textarea>
-        <button class="wide-btn" id="genMsgBtn" type="button">產生訂購訊息</button>
-        <button class="wide-btn secondary" id="copyMsgBtn" type="button" style="display:none">複製訂購訊息</button>
+        <div class="sum-row"><span>運費</span><span id="shippingFee">NT$0</span></div>
+        <div class="sum-row total"><span>總計</span><span id="cartTotal">NT$0</span></div>
+        <p class="sum-note" id="shippingDetail">加入商品後會依配送方式即時計算運費。付款方式將於訂購確認時告知，本頁不進行線上付款。</p>
+      </div>
+
+      <div class="checkout-block">
+        <h3>訂購資料</h3>
+        <p class="checkout-hint">標示 <span style="color:var(--danger);font-weight:900">*</span> 為必填。送出後，店家將以電話或 Email 與您確認訂單。</p>
+        <form class="order-form" id="orderForm" novalidate>
+          <div class="field">
+            <label for="custName">姓名 <span class="req">*</span></label>
+            <input id="custName" name="name" type="text" autocomplete="name" placeholder="請輸入姓名">
+          </div>
+          <div class="field">
+            <label for="custPhone">聯絡電話 <span class="req">*</span></label>
+            <input id="custPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="例如 0912-345-678">
+          </div>
+          <div class="field full">
+            <label for="custEmail">Email <span class="opt-note">（選填）</span></label>
+            <input id="custEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="選填，方便店家以 Email 回覆確認">
+          </div>
+          <div class="field full" id="addressField">
+            <label for="custAddress">運送地址 <span class="req" id="addressReq">*</span> <span class="opt-note" id="addressNote"></span></label>
+            <input id="custAddress" name="address" type="text" autocomplete="street-address" placeholder="請輸入完整收件地址（含縣市、區、路名與門牌）">
+          </div>
+          <div class="field full">
+            <label for="custDeliveryTime">配送時間需求 <span class="opt-note">（選填）</span></label>
+            <textarea id="custDeliveryTime" name="deliveryTime" placeholder="如果配送有特別的時間要求請在這裡說明"></textarea>
+          </div>
+        </form>
+        <div class="order-status" id="orderStatus" role="alert"></div>
+        <div style="margin-top:16px">
+          <button class="wide-btn" id="submitOrderBtn" type="button">確認送出訂單</button>
+          <textarea class="order-msg" id="orderMsg" readonly aria-label="訂單訊息"></textarea>
+          <button class="wide-btn secondary" id="genMsgBtn" type="button">產生訂購訊息</button>
+          <button class="wide-btn secondary" id="copyMsgBtn" type="button" style="display:none">複製訂單訊息</button>
+        </div>
       </div>
     </div>
   </div>
@@ -703,13 +784,13 @@ footer .proto{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255
   <div class="wrap">
     <div class="sec-head">
       <h2>訂購方式</h2>
-      <p>目前以「產生訂購訊息」方式訂購：選好商品後複製訊息，透過店家聯絡管道傳送即可（聯絡方式待確認）。</p>
+      <p>選好商品後選擇配送方式、填寫訂購資料，送出訂單即可。宅配到府每箱運費 NT$170，自行取貨免運費；送出後店家將以電話或 Email 與您確認訂單與付款方式。</p>
     </div>
     <div class="steps">
       <div class="step"><div class="num">1</div><h3>挑選商品</h3><p>選規格與數量，加入購物車，可隨時增減或刪除。</p></div>
-      <div class="step"><div class="num">2</div><h3>確認小計</h3><p>購物車顯示商品小計；運費與付款方式待確認，訂購時再一併告知。</p></div>
-      <div class="step"><div class="num">3</div><h3>複製訂購訊息</h3><p>一鍵產生訂購內容，補上姓名、電話與收件地址後傳送給店家。</p></div>
-      <div class="step"><div class="num">4</div><h3>確認後出貨</h3><p>店家確認訂單、運費與付款方式後安排出貨。</p></div>
+      <div class="step"><div class="num">2</div><h3>選擇配送方式</h3><p>宅配到府每箱運費 NT$170（單瓶、果粉等每 12 個算一箱，不足一箱以一箱計）；自行取貨運費 NT$0。購物車會即時顯示運費與總計。</p></div>
+      <div class="step"><div class="num">3</div><h3>填寫資料並送出</h3><p>填寫姓名、聯絡電話與運送地址（自行取貨免填地址），Email 與配送時間需求可選填，確認後送出訂單。</p></div>
+      <div class="step"><div class="num">4</div><h3>店家確認後出貨</h3><p>送出後店家將以電話或 Email 確認訂單與付款方式，確認後安排出貨或取貨。</p></div>
     </div>
   </div>
 </section>
@@ -731,7 +812,7 @@ footer .proto{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255
     <p>孕婦、哺乳中婦女、正在服藥者及腎臟疾病等特殊族群，食用前請先諮詢醫師或營養師。食用量、保存方式、有效日期與營養標示，請依產品包裝標示為準。</p>
     <p>諾麗果含鉀：腎臟疾病、限鉀飲食、正在服藥、懷孕或哺乳者，食用前請先諮詢醫師或營養師。本站商品實際營養含量以包裝營養標示與檢驗報告為準。</p>
     <p class="proto">成分認識參考文獻：Antioxidants 2025 年 Morinda citrifolia 綜述（PMC11939675）等，僅供認識諾麗果曾檢出的成分，不代表本站產品的功效。</p>
-    <p class="proto">原型版說明：商品容量、成分、營養標示、產地細節、運費、付款與聯絡方式尚待店家確認，正式上線前將補齊食品業者登錄與完整標示資訊，並再次檢視廣告文案合規性。</p>
+    <p class="proto">原型版說明：商品容量、成分、營養標示、產地細節、付款與聯絡方式尚待店家確認，正式上線前將補齊食品業者登錄與完整標示資訊，並再次檢視廣告文案合規性。</p>
   </div>
 </footer>
 
@@ -854,9 +935,9 @@ var FAQS = [
   {q:"產品的容量、成分與營養標示在哪裡看？",
    a:"容量、成分、營養標示、產地細節與保存方式目前尚待店家確認，正式上線前會完整標示於商品頁與產品包裝；在此之前請以產品包裝標示為準。"},
   {q:"運費與付款方式如何計算？",
-   a:"運費與付款方式待確認，將於訂購確認時一併告知。商品選購頁的購物車僅計算商品小計（不含運費），不進行線上付款。"},
+   a:"宅配到府每箱運費 NT$170；單瓶、果粉等其他單位每 12 個算一箱，不足一箱以一箱計（例如買 1 瓶宅配運費 NT$170、買 2 箱運費 NT$340）。自行取貨運費 NT$0。購物車會即時顯示商品小計、運費與總計；付款方式將於訂購確認時告知，本頁不進行線上付款。"},
   {q:"如何訂購？",
-   a:"前往「商品選購」頁面挑選商品，在購物車區點「產生訂購訊息」，複製內容並補上姓名、電話與收件地址，透過店家聯絡管道傳送即可（聯絡方式待確認）。店家確認訂單後會告知運費、付款方式與出貨安排。"}
+   a:"前往「商品選購」頁面挑選商品加入購物車，選擇配送方式（宅配到府或自行取貨），填寫姓名、聯絡電話與運送地址（自行取貨免填地址），Email 與配送時間需求可選填，點「確認送出訂單」即可。送出後店家將以電話或 Email 與您確認訂單、付款方式與出貨安排。"}
 ];
 
 function money(n){ return "NT$" + n.toLocaleString("zh-TW"); }
@@ -964,8 +1045,45 @@ function openDetail(pid){
   });
 }
 
-/* ---------- cart ---------- */
+/* ---------- cart & checkout ---------- */
+var ORDER_ENDPOINT="https://script.google.com/macros/s/AKfycbz3aHdwaG-Y94IbWlnBX_xLVHWj03qJCKqitZBX1n8jMme1Yk2Di4-2Mk3dYR6hS6eQ/exec";
+var SHIPPING_PER_BOX=170;
+var deliveryMethod="delivery"; /* delivery=宅配到府, pickup=自行取貨 */
 var cart={}; /* key pid:variantIdx -> qty */
+/* 箱數：規格為「箱」的數量 + 其他單位（瓶/包）每 12 個算一箱、不足一箱以一箱計 */
+function shippingBoxes(items){
+  var boxes=0, others=0;
+  items.forEach(function(it){
+    if(it.v.unit==="箱") boxes+=it.qty; else others+=it.qty;
+  });
+  if(others>0) boxes+=Math.ceil(others/12);
+  return boxes;
+}
+function cartTotals(items){
+  var subtotal=items.reduce(function(s,it){return s+it.v.price*it.qty;},0);
+  var boxes=shippingBoxes(items);
+  var shipping=(deliveryMethod==="delivery" && items.length>0) ? boxes*SHIPPING_PER_BOX : 0;
+  return {subtotal:subtotal, boxes:boxes, shipping:shipping, total:subtotal+shipping};
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function showOrderStatus(kind, html){
+  var box=el("orderStatus");
+  box.className="order-status show "+kind;
+  box.innerHTML=html;
+}
+function hideOrderStatus(){
+  var box=el("orderStatus");
+  box.className="order-status";
+  box.innerHTML="";
+}
+function hideOrderMsg(){
+  el("orderMsg").classList.remove("show");
+  el("copyMsgBtn").style.display="none";
+}
 function cartItems(){
   return Object.keys(cart).map(function(key){
     var parts=key.split(":");
@@ -979,21 +1097,29 @@ function addToCart(pid,vIdx,qty){
   if(!p || p.stockStatus==="out"){ toast("此商品目前缺貨，暫無法加入購物車"); return; }
   var key=pid+":"+vIdx;
   cart[key]=(cart[key]||0)+qty;
+  hideOrderStatus(); hideOrderMsg();
   renderCart();
   toast("已加入購物車："+p.name+"（"+p.variants[vIdx].label+"）× "+qty);
 }
 function renderCart(){
   var items=cartItems();
   var count=items.reduce(function(s,it){return s+it.qty;},0);
-  var subtotal=items.reduce(function(s,it){return s+it.v.price*it.qty;},0);
+  var t=cartTotals(items);
   el("cartCount").textContent=count;
-  el("cartSubtotal").textContent=money(subtotal);
-  el("cartTotal").textContent=money(subtotal);
+  el("cartSubtotal").textContent=money(t.subtotal);
+  el("shippingFee").textContent=money(t.shipping);
+  el("cartTotal").textContent=money(t.total);
+  if(items.length===0){
+    el("shippingDetail").textContent="加入商品後會依配送方式即時計算運費。付款方式將於訂購確認時告知，本頁不進行線上付款。";
+  } else if(deliveryMethod==="pickup"){
+    el("shippingDetail").textContent="自行取貨，運費 NT$0。付款方式將於訂購確認時告知，本頁不進行線上付款。";
+  } else {
+    el("shippingDetail").textContent="宅配到府：共 "+t.boxes+" 箱 × 每箱 "+money(SHIPPING_PER_BOX)+" ＝ 運費 "+money(t.shipping)+"（單瓶、果粉等每 12 個算一箱，不足一箱以一箱計）。付款方式將於訂購確認時告知，本頁不進行線上付款。";
+  }
   el("genMsgBtn").disabled = items.length===0;
   if(items.length===0){
     el("cartBody").innerHTML='<div class="cart-empty">購物車還是空的。<br>在上方商品區挑選喜歡的型態，加入購物車後會顯示在這裡。</div>';
-    el("orderMsg").classList.remove("show");
-    el("copyMsgBtn").style.display="none";
+    hideOrderMsg();
     return;
   }
   el("cartBody").innerHTML=items.map(function(it){
@@ -1037,34 +1163,184 @@ el("overlay").addEventListener("click",closeAll);
 el("detailModal").addEventListener("click",function(e){ if(e.target===this) closeAll(); });
 document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeAll(); });
 
-el("genMsgBtn").addEventListener("click",function(){
-  var items=cartItems(); if(items.length===0) return;
-  var subtotal=items.reduce(function(s,it){return s+it.v.price*it.qty;},0);
+/* ---------- delivery method ---------- */
+function applyDeliveryMethod(){
+  var pickup = deliveryMethod==="pickup";
+  var addr=el("custAddress");
+  addr.disabled=pickup;
+  el("addressReq").style.display=pickup ? "none" : "";
+  el("addressNote").textContent=pickup ? "（自行取貨免填）" : "";
+  addr.placeholder=pickup ? "自行取貨免填運送地址" : "請輸入完整收件地址（含縣市、區、路名與門牌）";
+  if(pickup) addr.classList.remove("invalid");
+  hideOrderMsg();
+  renderCart();
+}
+document.querySelectorAll('input[name="deliveryMethod"]').forEach(function(radio){
+  radio.addEventListener("change",function(){
+    deliveryMethod=radio.value;
+    hideOrderStatus();
+    applyDeliveryMethod();
+  });
+});
+
+/* ---------- order form ---------- */
+function fieldVal(id){ return el(id).value.trim(); }
+function markInvalid(id, bad){
+  el(id).classList.toggle("invalid", !!bad);
+  el(id).setAttribute("aria-invalid", bad ? "true" : "false");
+}
+["custName","custPhone","custEmail","custAddress","custDeliveryTime"].forEach(function(id){
+  el(id).addEventListener("input",function(){ markInvalid(id,false); });
+});
+/* 回傳第一個錯誤 {msg, focusId}，無錯誤回傳 null */
+function validateOrder(){
+  var items=cartItems();
+  if(items.length===0){
+    return {msg:"購物車還是空的，請先在上方商品區挑選商品並加入購物車，再送出訂單。", focusId:null};
+  }
+  if(!fieldVal("custName")){
+    markInvalid("custName",true);
+    return {msg:"請填寫「姓名」（必填），再送出訂單。", focusId:"custName"};
+  }
+  var phone=fieldVal("custPhone");
+  if(!phone){
+    markInvalid("custPhone",true);
+    return {msg:"請填寫「聯絡電話」（必填），再送出訂單。", focusId:"custPhone"};
+  }
+  if(!/^\+?[0-9]{8,15}$/.test(phone.replace(/[\s\-()]/g,""))){
+    markInvalid("custPhone",true);
+    return {msg:"「聯絡電話」格式似乎不正確，請確認後再送出訂單。", focusId:"custPhone"};
+  }
+  var email=fieldVal("custEmail");
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    markInvalid("custEmail",true);
+    return {msg:"「Email」格式似乎不正確，請確認後再送出訂單（Email 為選填，也可留空）。", focusId:"custEmail"};
+  }
+  if(deliveryMethod==="delivery" && !fieldVal("custAddress")){
+    markInvalid("custAddress",true);
+    return {msg:"宅配到府請填寫「運送地址」（必填），再送出訂單；若改選自行取貨則免填。", focusId:"custAddress"};
+  }
+  return null;
+}
+function buildOrderMessage(){
+  var items=cartItems();
+  var t=cartTotals(items);
   var lines=["您好，我想訂購以下商品：",""];
   items.forEach(function(it,i){
     lines.push((i+1)+". "+it.p.name+"（"+it.v.label+"）× "+it.qty+" ＝ "+money(it.v.price*it.qty));
   });
   lines.push("");
-  lines.push("商品小計："+money(subtotal)+"（運費待確認）");
+  lines.push("商品小計："+money(t.subtotal));
+  if(deliveryMethod==="delivery"){
+    lines.push("配送方式：宅配到府（共 "+t.boxes+" 箱）");
+    lines.push("運費："+money(t.shipping));
+  } else {
+    lines.push("配送方式：自行取貨");
+    lines.push("運費：NT$0");
+  }
+  lines.push("總計："+money(t.total));
   lines.push("");
-  lines.push("姓名：");
-  lines.push("電話：");
-  lines.push("收件地址：");
-  lines.push("備註：");
+  lines.push("姓名："+fieldVal("custName"));
+  lines.push("聯絡電話："+fieldVal("custPhone"));
+  lines.push("Email："+fieldVal("custEmail"));
+  lines.push("運送地址："+(deliveryMethod==="pickup" ? "（自行取貨）" : fieldVal("custAddress")));
+  lines.push("配送時間需求："+fieldVal("custDeliveryTime"));
   lines.push("");
-  lines.push("請協助確認訂單、運費與付款方式，謝謝！");
+  lines.push("請協助確認訂單與付款方式，謝謝！");
+  return lines.join("\n");
+}
+function showOrderMessage(){
   var ta=el("orderMsg");
-  ta.value=lines.join("\n");
+  ta.value=buildOrderMessage();
   ta.classList.add("show");
   el("copyMsgBtn").style.display="block";
+  return ta;
+}
+el("genMsgBtn").addEventListener("click",function(){
+  if(cartItems().length===0) return;
+  var ta=showOrderMessage();
   ta.scrollIntoView({behavior:"smooth",block:"nearest"});
 });
 el("copyMsgBtn").addEventListener("click",function(){
   var ta=el("orderMsg");
-  function done(){ toast("訂購訊息已複製，補上姓名、電話與地址後傳送給店家即可"); }
+  function done(){ toast("訂單訊息已複製，傳送給店家即可"); }
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(ta.value).then(done,function(){ ta.select(); document.execCommand("copy"); done(); });
   } else { ta.select(); document.execCommand("copy"); done(); }
+});
+
+/* ---------- submit order ---------- */
+el("orderForm").addEventListener("submit",function(e){ e.preventDefault(); });
+var submitting=false;
+el("submitOrderBtn").addEventListener("click",function(){
+  if(submitting) return;
+  var err=validateOrder();
+  if(err){
+    showOrderStatus("error","<strong>還不能送出：</strong>"+err.msg);
+    if(err.focusId){
+      var f=el(err.focusId);
+      f.scrollIntoView({behavior:"smooth",block:"center"});
+      setTimeout(function(){ f.focus({preventScroll:true}); },350);
+    } else {
+      el("cartSection").scrollIntoView({behavior:"smooth"});
+    }
+    toast(err.msg);
+    return;
+  }
+  var items=cartItems();
+  var t=cartTotals(items);
+  var payload={
+    method:deliveryMethod,
+    name:fieldVal("custName"),
+    phone:fieldVal("custPhone"),
+    email:fieldVal("custEmail"),
+    address:deliveryMethod==="pickup" ? "" : fieldVal("custAddress"),
+    deliveryTime:fieldVal("custDeliveryTime"),
+    items:items.map(function(it){
+      return {name:it.p.name, spec:it.v.unit, qty:it.qty};
+    })
+  };
+  var btn=el("submitOrderBtn");
+  submitting=true;
+  btn.disabled=true;
+  btn.textContent="送出中…";
+  hideOrderStatus(); hideOrderMsg();
+  var controller=(typeof AbortController!=="undefined") ? new AbortController() : null;
+  var timer=controller ? setTimeout(function(){ controller.abort(); },25000) : null;
+  fetch(ORDER_ENDPOINT,{
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(payload),
+    signal:controller ? controller.signal : undefined
+  }).then(function(res){
+    return res.text().then(function(text){
+      var data=null;
+      try{ data=JSON.parse(text); }catch(e){}
+      if(!res.ok || !data || data.ok!==true){
+        throw new Error((data && (data.message||data.error)) || ("伺服器回應異常（"+res.status+"）"));
+      }
+      return data;
+    });
+  }).then(function(data){
+    cart={};
+    renderCart();
+    showOrderStatus("success",
+      "<strong>訂單已送出成功！</strong><br>訂單編號：<strong>"+escapeHtml(data.orderNo||"（店家確認時告知）")+"</strong>，總計 <strong>"+money(t.total)+"</strong>（含運費 "+money(t.shipping)+"）。<br>店家將以電話或 Email 與您確認訂單與付款方式，謝謝您的訂購！");
+    el("orderStatus").scrollIntoView({behavior:"smooth",block:"center"});
+    toast("訂單已送出成功");
+  }).catch(function(e){
+    var reason=(e && e.name==="AbortError") ? "連線逾時" : ((e && e.message) || "網路連線異常");
+    showOrderStatus("error",
+      "<strong>訂單送出失敗（"+escapeHtml(reason)+"）。</strong><br>您的購物車與已填資料都還保留著，請檢查網路後再按一次「確認送出訂單」；也可以點下方「複製訂單訊息」，把訂單內容傳送給店家。");
+    showOrderMessage();
+    el("orderStatus").scrollIntoView({behavior:"smooth",block:"center"});
+    toast("訂單送出失敗，請再試一次或複製訂單訊息傳送給店家");
+  }).then(function(){
+    if(timer) clearTimeout(timer);
+    submitting=false;
+    btn.disabled=false;
+    btn.textContent="確認送出訂單";
+  });
 });
 
 /* ---------- flip cards ---------- */
