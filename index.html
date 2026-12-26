@@ -220,6 +220,27 @@ section{padding:56px 0}
 .field input:focus,.field textarea:focus{border-color:var(--green)}
 .field input.invalid,.field textarea.invalid{border-color:var(--danger);background:#fdf3f2}
 .field input:disabled{background:var(--tint-green);color:var(--muted)}
+.discount-row{display:flex;gap:10px;align-items:stretch}
+.discount-row input{flex:1;min-width:0;border:2px solid var(--line-strong);border-radius:14px;
+  padding:14px 16px;font:inherit;font-size:1.12rem;font-weight:800;letter-spacing:.04em;background:#fff;color:var(--ink)}
+.discount-row input:focus{border-color:var(--green)}
+.discount-row input:disabled{background:var(--chip);color:var(--deep)}
+.apply-discount-btn{flex:0 0 auto;min-width:104px;min-height:54px;background:var(--green);color:#fff;border:0;
+  border-radius:999px;padding:14px 24px;font-weight:900;font-size:1.08rem}
+.apply-discount-btn:hover:not(:disabled){background:var(--deep)}
+.apply-discount-btn:disabled{opacity:.45;cursor:not-allowed}
+.discount-status{display:none;border-radius:14px;padding:13px 16px;margin-top:12px;font-size:1.02rem;font-weight:700}
+.discount-status.show{display:block}
+.discount-status.success{background:var(--chip);border:1.5px solid var(--line-strong);color:var(--deep)}
+.discount-status.error{background:#fbe9e7;border:1.5px solid #e5a49e;color:#6d1712}
+.discount-status.info{background:var(--amber-bg);border:1.5px solid #ecc98f;color:#4a3a1c}
+.discount-applied{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;
+  background:var(--chip);border:1.5px solid var(--line-strong);border-radius:14px;padding:12px 16px;color:var(--deep)}
+.discount-applied.show{display:flex}
+.discount-applied .da-text{flex:1;min-width:min(220px,100%);font-weight:800}
+.remove-discount-btn{background:#fff;color:var(--danger);border:2px solid #e5a49e;border-radius:999px;
+  padding:10px 18px;font-weight:900;min-height:48px}
+.sum-row.discount-off{color:var(--green);font-weight:900}
 .order-status{display:none;border-radius:16px;padding:16px 18px;margin:16px 0 4px;font-size:1.02rem}
 .order-status.show{display:block}
 .order-status.error{background:#fbe9e7;border:1.5px solid #e5a49e;color:#6d1712}
@@ -766,9 +787,25 @@ footer .proto{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255
         </fieldset>
       </div>
 
+      <div class="checkout-block">
+        <h3>折扣碼</h3>
+        <p class="checkout-hint">如有折扣碼，請在送出訂單前輸入並按「套用」，優惠會即時顯示在下方金額明細。</p>
+        <div class="discount-row">
+          <label class="visually-hidden" for="discountCodeInput">折扣碼</label>
+          <input id="discountCodeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="請輸入折扣碼">
+          <button class="apply-discount-btn" id="applyDiscountBtn" type="button">套用</button>
+        </div>
+        <div class="discount-status" id="discountStatus" role="alert" aria-live="polite"></div>
+        <div class="discount-applied" id="discountApplied">
+          <span class="da-text" id="discountAppliedText"></span>
+          <button class="remove-discount-btn" id="removeDiscountBtn" type="button">移除折扣碼</button>
+        </div>
+      </div>
+
       <div class="cart-totals" aria-live="polite">
         <div class="sum-row"><span>商品小計</span><span id="cartSubtotal">NT$0</span></div>
         <div class="sum-row"><span>運費</span><span id="shippingFee">NT$0</span></div>
+        <div class="sum-row discount-off" id="discountRow" style="display:none"><span id="discountLabel">折扣碼折抵</span><span id="discountAmount">-NT$0</span></div>
         <div class="sum-row total"><span>總計</span><span id="cartTotal">NT$0</span></div>
         <p class="sum-note" id="shippingDetail">加入商品後會依宅配箱數即時計算運費。送出訂單後，店家將聯繫確認付款與配送；本頁不進行線上付款。</p>
       </div>
@@ -1135,6 +1172,9 @@ var ORDER_ENDPOINT="https://script.google.com/macros/s/AKfycbz3aHdwaG-Y94IbWlnBX
 var SHIPPING_PER_BOX=170;
 var paymentMethod="銀行轉帳匯款"; /* 銀行轉帳匯款 / 現金（貨到付款） */
 var cart={}; /* key pid:variantIdx -> qty */
+var appliedDiscount=null; /* {code,discount,freightOff,desc,totalOff}，後端驗證成功後才設定 */
+var discountValidating=false;
+var cartVersion=0; /* 每次購物車變更遞增，驗證回應若版本不符即丟棄 */
 /* 箱數：規格為「箱」的數量 + 其他單位（瓶/包）每 12 個算一箱、不足一箱以一箱計 */
 function shippingBoxes(items){
   var boxes=0, others=0;
@@ -1148,7 +1188,9 @@ function cartTotals(items){
   var subtotal=items.reduce(function(s,it){return s+it.v.price*it.qty;},0);
   var boxes=shippingBoxes(items);
   var shipping=items.length>0 ? boxes*SHIPPING_PER_BOX : 0;
-  return {subtotal:subtotal, boxes:boxes, shipping:shipping, total:subtotal+shipping};
+  var discountOff=appliedDiscount ? Math.min(appliedDiscount.totalOff, subtotal+shipping) : 0;
+  return {subtotal:subtotal, boxes:boxes, shipping:shipping, discountOff:discountOff,
+    total:Math.max(0, subtotal+shipping-discountOff)};
 }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g,function(c){
@@ -1177,15 +1219,135 @@ function cartItems(){
     return {key:key,p:p,v:v,qty:cart[key]};
   }).filter(function(it){return it.qty>0 && isListed(it.p);});
 }
+function showDiscountStatus(kind,msg){
+  var box=el("discountStatus");
+  box.className="discount-status show "+kind;
+  box.textContent=msg;
+}
+function hideDiscountStatus(){
+  var box=el("discountStatus");
+  box.className="discount-status";
+  box.textContent="";
+}
+function updateDiscountUI(){
+  var input=el("discountCodeInput"), btn=el("applyDiscountBtn");
+  if(appliedDiscount){
+    input.value=appliedDiscount.code;
+    input.disabled=true;
+    btn.disabled=true;
+    el("discountAppliedText").textContent="已套用折扣碼 "+appliedDiscount.code+
+      (appliedDiscount.desc ? "（"+appliedDiscount.desc+"）" : "")+
+      "，折抵 -"+money(appliedDiscount.totalOff);
+    el("discountApplied").classList.add("show");
+  } else {
+    input.disabled=false;
+    btn.disabled=discountValidating;
+    el("discountAppliedText").textContent="";
+    el("discountApplied").classList.remove("show");
+  }
+}
+/* 購物車內容變更時清除已套用折扣（金額已變，須重新驗證）；回傳是否曾有折扣 */
+function clearAppliedDiscount(promptReapply){
+  var had=!!appliedDiscount;
+  appliedDiscount=null;
+  if(had){
+    el("discountCodeInput").value="";
+    if(promptReapply) showDiscountStatus("info","購物車內容已變更，已清除先前套用的折扣碼，請重新輸入並套用。");
+  }
+  updateDiscountUI();
+  return had;
+}
+function applyDiscount(){
+  if(discountValidating || appliedDiscount) return;
+  var code=el("discountCodeInput").value.trim();
+  if(!code){
+    showDiscountStatus("error","請先輸入折扣碼，再按「套用」。");
+    el("discountCodeInput").focus();
+    return;
+  }
+  var items=cartItems();
+  if(items.length===0){
+    showDiscountStatus("error","購物車還是空的，請先加入商品，再套用折扣碼。");
+    return;
+  }
+  var base=cartTotals(items); /* 此時尚無折扣，subtotal/shipping 為原金額 */
+  var versionAtStart=cartVersion;
+  var btn=el("applyDiscountBtn");
+  discountValidating=true;
+  btn.disabled=true;
+  btn.textContent="驗證中…";
+  hideDiscountStatus();
+  var controller=(typeof AbortController!=="undefined") ? new AbortController() : null;
+  var timer=controller ? setTimeout(function(){ controller.abort(); },25000) : null;
+  fetch(ORDER_ENDPOINT,{
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify({action:"validateDiscount", code:code, subtotal:base.subtotal, freight:base.shipping}),
+    signal:controller ? controller.signal : undefined
+  }).then(function(res){
+    return res.text().then(function(text){
+      var data=null;
+      try{ data=JSON.parse(text); }catch(e){}
+      if(!data) throw new Error("伺服器回應異常（"+res.status+"），請稍後再試。");
+      return data;
+    });
+  }).then(function(data){
+    if(versionAtStart!==cartVersion){
+      showDiscountStatus("info","購物車內容已變更，先前的折扣碼驗證結果已取消，請重新套用。");
+      return;
+    }
+    if(data.ok!==true){
+      showDiscountStatus("error", data.error || data.message || "折扣碼無效，請確認後再試。");
+      return;
+    }
+    var discount=Math.max(0, Number(data.discount)||0);
+    var freightOff=Math.max(0, Number(data.freightOff)||0);
+    var totalOff=Math.min(discount+freightOff, base.subtotal+base.shipping);
+    if(totalOff<=0){
+      showDiscountStatus("error","此折扣碼目前沒有可折抵的金額，請確認後再試。");
+      return;
+    }
+    appliedDiscount={code:(data.code||code), discount:discount, freightOff:freightOff,
+      desc:(data.desc||""), totalOff:totalOff};
+    hideOrderStatus(); hideOrderMsg();
+    renderCart();
+    showDiscountStatus("success","折扣碼 "+appliedDiscount.code+" 套用成功"+
+      (appliedDiscount.desc ? "（"+appliedDiscount.desc+"）" : "")+
+      "，折抵 -"+money(totalOff)+"，總計已更新。");
+    toast("折扣碼套用成功，折抵 -"+money(totalOff));
+  }).catch(function(e){
+    var reason=(e && e.name==="AbortError") ? "連線逾時" : ((e && e.message) || "網路連線異常");
+    showDiscountStatus("error","折扣碼驗證失敗（"+reason+"），請檢查網路後再按一次「套用」。");
+  }).then(function(){
+    if(timer) clearTimeout(timer);
+    discountValidating=false;
+    btn.textContent="套用";
+    updateDiscountUI();
+  });
+}
+el("applyDiscountBtn").addEventListener("click",applyDiscount);
+el("discountCodeInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ e.preventDefault(); applyDiscount(); }
+});
+el("removeDiscountBtn").addEventListener("click",function(){
+  clearAppliedDiscount(false);
+  hideOrderStatus(); hideOrderMsg();
+  renderCart();
+  showDiscountStatus("info","已移除折扣碼，總計已更新。如需使用其他折扣碼，請重新輸入並套用。");
+  el("discountCodeInput").focus();
+});
 function addToCart(pid,vIdx,qty){
   var p=PRODUCTS.filter(function(x){return x.id===pid;})[0];
   if(!p || !isListed(p)){ toast("此商品目前未上架，暫無法加入購物車"); return; }
   if(p.stockStatus==="out"){ toast("此商品目前缺貨，暫無法加入購物車"); return; }
   var key=pid+":"+vIdx;
   cart[key]=(cart[key]||0)+qty;
+  cartVersion++;
+  var hadDiscount=clearAppliedDiscount(true);
   hideOrderStatus(); hideOrderMsg();
   renderCart();
-  toast("已加入購物車："+p.name+"（"+p.variants[vIdx].label+"）× "+qty);
+  toast("已加入購物車："+p.name+"（"+p.variants[vIdx].label+"）× "+qty+
+    (hadDiscount ? "；購物車已變更，折扣碼已清除，請重新套用" : ""));
 }
 function renderCart(){
   var items=cartItems();
@@ -1194,7 +1356,16 @@ function renderCart(){
   el("cartCount").textContent=count;
   el("cartSubtotal").textContent=money(t.subtotal);
   el("shippingFee").textContent=money(t.shipping);
+  if(appliedDiscount && t.discountOff>0){
+    el("discountLabel").textContent="折扣碼 "+appliedDiscount.code+" 折抵"+
+      (appliedDiscount.desc ? "（"+appliedDiscount.desc+"）" : "");
+    el("discountAmount").textContent="-"+money(t.discountOff);
+    el("discountRow").style.display="";
+  } else {
+    el("discountRow").style.display="none";
+  }
   el("cartTotal").textContent=money(t.total);
+  updateDiscountUI();
   if(items.length===0){
     el("shippingDetail").textContent="加入商品後會依宅配箱數即時計算運費。送出訂單後，店家將聯繫確認付款與配送；本頁不進行線上付款。";
   } else {
@@ -1226,12 +1397,17 @@ el("cartBody").addEventListener("click",function(e){
     var key=parts[0]+":"+parts[1];
     cart[key]=Math.max(0,(cart[key]||0)+ +parts[2]);
     if(cart[key]===0) delete cart[key];
+    cartVersion++;
+    var hadD=clearAppliedDiscount(true);
     el("orderMsg").classList.remove("show"); el("copyMsgBtn").style.display="none";
     renderCart();
+    if(hadD) toast("購物車已變更，折扣碼已清除，請重新套用");
   } else if(t.dataset.remove){
     delete cart[t.dataset.remove];
+    cartVersion++;
+    var hadD2=clearAppliedDiscount(true);
     el("orderMsg").classList.remove("show"); el("copyMsgBtn").style.display="none";
-    renderCart(); toast("已從購物車移除");
+    renderCart(); toast("已從購物車移除"+(hadD2 ? "；折扣碼已清除，請重新套用" : ""));
   }
 });
 function openCart(){
@@ -1306,6 +1482,10 @@ function buildOrderMessage(){
   lines.push("商品小計："+money(t.subtotal));
   lines.push("配送方式：宅配到府（共 "+t.boxes+" 箱）");
   lines.push("運費："+money(t.shipping));
+  if(appliedDiscount && t.discountOff>0){
+    lines.push("折扣碼："+appliedDiscount.code+(appliedDiscount.desc ? "（"+appliedDiscount.desc+"）" : ""));
+    lines.push("折扣碼 "+appliedDiscount.code+" 折抵：-"+money(t.discountOff));
+  }
   lines.push("總計："+money(t.total));
   lines.push("付款方式："+paymentMethod);
   lines.push("");
@@ -1343,6 +1523,11 @@ el("orderForm").addEventListener("submit",function(e){ e.preventDefault(); });
 var submitting=false;
 el("submitOrderBtn").addEventListener("click",function(){
   if(submitting) return;
+  if(discountValidating){
+    showOrderStatus("error","<strong>折扣碼驗證中：</strong>請等驗證完成、確認總計後，再送出訂單。");
+    el("discountCodeInput").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
   var err=validateOrder();
   if(err){
     showOrderStatus("error","<strong>還不能送出：</strong>"+err.msg);
@@ -1358,7 +1543,9 @@ el("submitOrderBtn").addEventListener("click",function(){
   }
   var items=cartItems();
   var t=cartTotals(items);
+  var discountSnapshot=appliedDiscount ? {code:appliedDiscount.code, desc:appliedDiscount.desc, totalOff:t.discountOff} : null;
   var payload={
+    discountCode:discountSnapshot ? discountSnapshot.code : "",
     method:"delivery",
     payment:paymentMethod,
     name:fieldVal("custName"),
@@ -1393,9 +1580,14 @@ el("submitOrderBtn").addEventListener("click",function(){
     });
   }).then(function(data){
     cart={};
+    clearAppliedDiscount(false);
+    el("discountCodeInput").value="";
+    hideDiscountStatus();
     renderCart();
     showOrderStatus("success",
-      "<strong>訂單已送出成功！</strong><br>訂單編號：<strong>"+escapeHtml(data.orderNo||"（店家確認時告知）")+"</strong>，總計 <strong>"+money(t.total)+"</strong>（含運費 "+money(t.shipping)+"），付款方式：<strong>"+escapeHtml(paymentMethod)+"</strong>。<br>店家將聯繫確認付款與配送，謝謝您的訂購！");
+      "<strong>訂單已送出成功！</strong><br>訂單編號：<strong>"+escapeHtml(data.orderNo||"（店家確認時告知）")+"</strong>，總計 <strong>"+money(t.total)+"</strong>（含運費 "+money(t.shipping)+
+      (discountSnapshot ? "，折扣碼 "+escapeHtml(discountSnapshot.code)+" 折抵 -"+money(discountSnapshot.totalOff)+(discountSnapshot.desc ? "（"+escapeHtml(discountSnapshot.desc)+"）" : "") : "")+
+      "），付款方式：<strong>"+escapeHtml(paymentMethod)+"</strong>。<br>店家將聯繫確認付款與配送，謝謝您的訂購！");
     el("orderStatus").scrollIntoView({behavior:"smooth",block:"center"});
     toast("訂單已送出成功");
   }).catch(function(e){
