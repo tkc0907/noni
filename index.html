@@ -995,10 +995,14 @@ function isListed(p, today){
 }
 var VISIBLE_PRODUCTS=PRODUCTS.filter(function(p){ return isListed(p); });
 /* 即時上架狀態：向後台公開 API 取目前上架清單，下架商品即時不顯示；失敗退回快照判斷 */
-fetch("https://erp.kingjoy-taiwan.com/api/public/products").then(function(r){return r.json();}).then(function(d){
+fetch("https://erp.kingjoy-taiwan.com/api/public/products",{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("api"); return r.json(); }).then(function(d){
   var list=(d&&d.result)||d; if(!Array.isArray(list)) return;
-  var codes={}; list.forEach(function(x){ codes[String(x.code||"").toUpperCase()]=1; });
-  var kept=VISIBLE_PRODUCTS.filter(function(p){ return codes[String(p.id).toUpperCase()]; });
+  var codes={}; list.forEach(function(x){ var c=String((x&&(x.code||x.id||x.productCode))||"").trim().toUpperCase(); if(c) codes[c]=1; });
+  /* 防呆：API 有回資料但編號與前台快照完全對不上（欄位異動等）時，保留快照顯示，避免上架商品整批消失；
+     API 明確回空清單（全部下架）才清空。 */
+  if(list.length>0 && Object.keys(codes).length===0) return;
+  var kept=VISIBLE_PRODUCTS.filter(function(p){ return codes[String(p.id).trim().toUpperCase()]; });
+  if(list.length>0 && kept.length===0) return;
   VISIBLE_PRODUCTS.length=0; kept.forEach(function(p){ VISIBLE_PRODUCTS.push(p); });
   if(typeof renderProducts==="function") renderProducts();
 }).catch(function(){});
