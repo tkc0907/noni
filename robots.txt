@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://tkc0907.github.io/noni/sitemap.xml
+Sitemap: https://noni.kingjoy-taiwan.com/sitemap.xml
