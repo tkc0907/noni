@@ -482,6 +482,10 @@ footer .proto{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255
   transform:translate(-50%,80px);background:var(--deep);color:#f2f8ec;padding:14px 24px;border-radius:999px;
   font-weight:900;z-index:90;transition:transform .35s;box-shadow:var(--shadow-lift);max-width:92vw;text-align:center;pointer-events:none}
 .toast.show{transform:translate(-50%,0)}
+.back-top{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;width:48px;height:48px;min-height:48px;border:0;border-radius:50%;background:var(--green);color:#fff;font-size:24px;line-height:1;box-shadow:var(--shadow-lift);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility .2s}
+.back-top.show{opacity:1;visibility:visible;transform:none}
+.back-top:hover{background:var(--deep)}
+@media (max-width:640px){.back-top{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:44px;height:44px;min-height:44px}}
 </style>
 </head>
 <body>
@@ -914,6 +918,7 @@ footer .proto{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255
   <div class="modal-card" id="detailCard"></div>
 </div>
 
+<button type="button" class="back-top" id="backTop" aria-label="回到頁面頂端" title="回到頁面頂端">&#8593;</button>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -950,7 +955,7 @@ var PRODUCT_COPY = {
     usage:"稀釋比例、食用量與保存方式依產品標示為準。",
     fit:"喜歡自己調配濃淡、講究飲用儀式感的人。" }
 };
-var PRODUCTS = PRODUCT_DATA.map(function(sp){
+function makeProduct(sp){
   var copy = PRODUCT_COPY[sp.id] || {};
   var sizeBase = sp.size ? sp.size.split("/")[0] : "";
   var variants;
@@ -973,7 +978,8 @@ var PRODUCTS = PRODUCT_DATA.map(function(sp){
     usage:copy.usage || "食用方式與食用量依產品標示為準。",
     fit:copy.fit || ""
   };
-});
+}
+var PRODUCTS = PRODUCT_DATA.map(makeProduct);
 /* 上架判斷：以 Asia/Taipei 當天日期（YYYY-MM-DD）為準；
    上架日期空白或 <= 今天，且下架日期空白或 >= 今天，才顯示。空白＝不限期。 */
 function taipeiToday(){
@@ -994,17 +1000,52 @@ function isListed(p, today){
   return (!start || start<=today) && (!end || end>=today);
 }
 var VISIBLE_PRODUCTS=PRODUCTS.filter(function(p){ return isListed(p); });
-/* 即時上架狀態：向後台公開 API 取目前上架清單，下架商品即時不顯示；失敗退回快照判斷 */
+/* 即時商品清單：依後台公開 API 渲染上架商品（新上架商品即時出現）；
+   API 失敗或欄位異常保留快照不清空，明確回空清單（全部下架）才清空。 */
+function apiProductToSnapshot(x){
+  if(!x || typeof x!=="object") return null;
+  var code=String(x.code||x.id||x.productCode||"").trim();
+  var category=String(x.category||"").trim();
+  if(!code || category==="運費" || /^S/i.test(code)) return null;
+  var snap=null;
+  PRODUCT_DATA.forEach(function(sp){ if(String(sp.id).toUpperCase()===code.toUpperCase()) snap=sp; });
+  snap=snap||{};
+  function pick(v,fb){ return (v===undefined||v===null||String(v).trim()==="")?fb:v; }
+  var stockStatus=["in","low","out"].indexOf(x.stockStatus)>=0?x.stockStatus:
+    (x.inStock===false?"out":(snap.stockStatus||"in"));
+  return {
+    id:code, name:pick(x.name,snap.name||code), category:pick(category,snap.category||"待確認"),
+    price:Number(pick(x.price,snap.price))||0,
+    description:pick(x.description,snap.description||""),
+    pack:pick(x.packaging||x.pack,snap.pack||""), unit:pick(x.unit,snap.unit||""),
+    packQty:Number(pick(x.packQty,snap.packQty))||null,
+    packPrice:Number(pick(x.packPrice,snap.packPrice))||null,
+    size:pick(x.size||x.capacity,snap.size||""), stockStatus:stockStatus,
+    listStart:pick(x.listStart,snap.listStart||""), listEnd:pick(x.listEnd,snap.listEnd||""),
+    listStatus:pick(x.listStatus,snap.listStatus||"上架"),
+    img:pick(x.imageUrl||x.img||x.photo,snap.img||"og-image.jpg")
+  };
+}
+function applyPublicProducts(list){
+  if(!Array.isArray(list)) return false;
+  if(list.length===0){ PRODUCTS.length=0; VISIBLE_PRODUCTS.length=0; return true; }
+  var built=list.map(apiProductToSnapshot).filter(function(sp){ return sp && isListed(sp); });
+  /* 有回資料但全被排除/欄位對不上：保留快照，避免整批消失（運費列不算） */
+  var rawValid=list.filter(function(x){ return x && String(x.code||x.id||x.productCode||"").trim() &&
+    String(x.category||"").trim()!=="運費" && !/^S/i.test(String(x.code||x.id||x.productCode).trim()); });
+  if(rawValid.length===0) return false;
+  PRODUCTS.length=0; built.map(makeProduct).forEach(function(p){ PRODUCTS.push(p); });
+  VISIBLE_PRODUCTS.length=0; PRODUCTS.forEach(function(p){ VISIBLE_PRODUCTS.push(p); });
+  if(typeof selVariant!=="undefined") PRODUCTS.forEach(function(p){
+    if(selVariant[p.id]===undefined) selVariant[p.id]=0;
+    if(selQty[p.id]===undefined) selQty[p.id]=1;
+    if(selVariant[p.id]>=p.variants.length) selVariant[p.id]=0;
+  });
+  return true;
+}
 fetch("https://erp.kingjoy-taiwan.com/api/public/products",{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("api"); return r.json(); }).then(function(d){
-  var list=(d&&d.result)||d; if(!Array.isArray(list)) return;
-  var codes={}; list.forEach(function(x){ var c=String((x&&(x.code||x.id||x.productCode))||"").trim().toUpperCase(); if(c) codes[c]=1; });
-  /* 防呆：API 有回資料但編號與前台快照完全對不上（欄位異動等）時，保留快照顯示，避免上架商品整批消失；
-     API 明確回空清單（全部下架）才清空。 */
-  if(list.length>0 && Object.keys(codes).length===0) return;
-  var kept=VISIBLE_PRODUCTS.filter(function(p){ return codes[String(p.id).trim().toUpperCase()]; });
-  if(list.length>0 && kept.length===0) return;
-  VISIBLE_PRODUCTS.length=0; kept.forEach(function(p){ VISIBLE_PRODUCTS.push(p); });
-  if(typeof renderProducts==="function") renderProducts();
+  var list=(d&&d.result)||d;
+  if(applyPublicProducts(list) && typeof renderProducts==="function"){ renderProducts(); if(typeof renderCart==="function") renderCart(); }
 }).catch(function(){});
 
 var FLIPS = [
@@ -1094,19 +1135,19 @@ function renderProducts(){
       }).join("") + '</div>' : '';
     var soldOut = p.stockStatus==="out";
     return '<article class="pcard'+(soldOut?' soldout':'')+'">' +
-      '<div class="pimg"><img src="'+p.img+'" alt="'+p.alt+'"></div>' +
+      '<div class="pimg"><img src="'+escapeHtml(p.img)+'" alt="'+escapeHtml(p.alt)+'"></div>' +
       '<div class="pbody">' +
-        '<div class="tag-row"><span class="ptag">分類：'+p.category+'</span>' +
+        '<div class="tag-row"><span class="ptag">分類：'+escapeHtml(p.category)+'</span>' +
         '<span class="stock-badge stock-'+p.stockStatus+'">'+STOCK_LABEL[p.stockStatus]+'</span></div>' +
-        '<h3>'+p.name+'</h3>' +
+        '<h3>'+escapeHtml(p.name)+'</h3>' +
         '<span class="desc-label">商品說明</span>' +
-        '<p class="pdesc">'+p.desc+'</p>' +
-        '<p class="pflavor"><b>風味筆記：</b>'+p.flavor+'</p>' +
+        '<p class="pdesc">'+escapeHtml(p.desc)+'</p>' +
+        (p.flavor?'<p class="pflavor"><b>風味筆記：</b>'+escapeHtml(p.flavor)+'</p>':'') +
         '<dl class="spec-list">' +
-          '<dt>分類</dt><dd>'+p.category+'</dd>' +
-          '<dt>包裝方式</dt><dd>'+p.packMethod+'</dd>' +
-          '<dt>包裝單位</dt><dd>'+p.packUnit+'</dd>' +
-          '<dt>容量/淨重</dt><dd>'+p.size+'</dd>' +
+          '<dt>分類</dt><dd>'+escapeHtml(p.category)+'</dd>' +
+          '<dt>包裝方式</dt><dd>'+escapeHtml(p.packMethod)+'</dd>' +
+          '<dt>包裝單位</dt><dd>'+escapeHtml(p.packUnit)+'</dd>' +
+          '<dt>容量/淨重</dt><dd>'+escapeHtml(p.size)+'</dd>' +
         '</dl>' +
         variantBtns +
         '<span class="price-label">價格</span>' +
@@ -1813,6 +1854,13 @@ if(location.hash === "#products" || location.hash === "#shop"){
   });
 }
 
+var backTopBtn=el("backTop");
+function toggleBackTop(){ backTopBtn.classList.toggle("show", window.scrollY>400); }
+window.addEventListener("scroll",toggleBackTop,{passive:true}); toggleBackTop();
+backTopBtn.addEventListener("click",function(){
+  var reduce=window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
+});
 renderProducts();
 renderNutrients();
 renderCart();
